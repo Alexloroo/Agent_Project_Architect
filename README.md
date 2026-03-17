@@ -1,39 +1,39 @@
 # Agent_Project_Architect
 
-AI-система для превращения сырой идеи продукта в структурированный проектный бриф, архитектурный драфт и итоговый инженерный `README.md`.
+An AI system that turns a raw product idea into a structured project brief, an architecture draft, and a final engineering `README.md`.
 
 ---
 
-## 1. Что делает проект
+## 1. What this project does
 
-`Agent_Project_Architect` реализует multi-stage pipeline с разделением ролей LLM:
+`Agent_Project_Architect` implements a multi-stage pipeline with dedicated LLM roles:
 
-- `Interviewer / Analyst` — собирает требования и бизнес-контекст.
-- `Sufficiency Checker / Critic` — проверяет полноту и консистентность входных данных.
-- `Architect / Synthesizer` — строит архитектурные варианты и компромиссы.
-- `README Generator` — генерирует финальный markdown-документ.
+- `Interviewer / Analyst` — collects requirements and business context.
+- `Sufficiency Checker / Critic` — validates completeness and consistency of input data.
+- `Architect / Synthesizer` — creates architecture options and trade-offs.
+- `README Generator` — produces the final markdown document.
 
-Также система поддерживает **два отдельных режима**:
+The system also supports **two separate modes**:
 
-1. `Greenfield Mode` — проектирование с нуля (discovery + архитектура).
-2. `Feature Extension Mode` — добавление новой фичи в уже существующий проект без поломки текущей архитектуры.
-
----
-
-## 2. Ключевая идея
-
-Источник правды — **структурированный объект** `project_brief` (JSON), а не свободный диалог.
-
-Почему это важно:
-
-1. Меньше галлюцинаций.
-2. Прозрачная проверка достаточности данных.
-3. Повторяемая генерация архитектуры и `README`.
-4. Удобная версионируемость и аудит решений.
+1. `Greenfield Mode` — project design from scratch (discovery + architecture).
+2. `Feature Extension Mode` — adding a new feature to an existing project without breaking the current architecture.
 
 ---
 
-## 3. Логика пайплайна
+## 2. Core idea
+
+The source of truth is a **structured object** `project_brief` (JSON), not free-form chat history.
+
+Why this matters:
+
+1. Fewer hallucinations.
+2. Transparent sufficiency checks.
+3. Repeatable architecture and `README` generation.
+4. Easy versioning and decision auditing.
+
+---
+
+## 3. Pipeline logic
 
 ```text
 User Input
@@ -46,35 +46,35 @@ Sufficiency Checker
 	├─ if insufficient → Question Planner → User answers → brief enrichment → (loop)
 	└─ if sufficient   → Architect Agent
 													↓
-										Architecture Draft
+								Architecture Draft
 													↓
-										README Generator
+								README Generator
 													↓
 												README.md
 ```
 
-Процесс итеративный: система возвращается к уточняющим вопросам, пока `is_sufficient != true`.
+The process is iterative: the system returns to clarification questions until `is_sufficient == true`.
 
 ---
 
-## 4. Минимальная модель данных (`project_brief`)
+## 4. Minimal data model (`project_brief`)
 
 ```json
 {
 	"project_name": "TaskFlow",
-	"goal": "Система управления задачами для small business",
-	"problem": "Команды ведут задачи в таблицах и теряют контроль сроков",
-	"target_users": ["менеджеры", "исполнители", "администраторы"],
+	"goal": "Task management system for small business",
+	"problem": "Teams manage tasks in spreadsheets and lose deadline control",
+	"target_users": ["managers", "executors", "administrators"],
 	"platforms": ["web", "mobile_web"],
 	"core_features": [
-		"регистрация и логин",
-		"создание проектов",
-		"задачи и статусы",
-		"назначение исполнителей",
-		"уведомления"
+		"registration and login",
+		"project creation",
+		"tasks and statuses",
+		"assignee assignment",
+		"notifications"
 	],
 	"non_functional_requirements": {
-		"expected_users": "до 10k MAU",
+		"expected_users": "up to 10k MAU",
 		"availability": "99.9%",
 		"security": "RBAC, audit log",
 		"performance": "API < 300ms"
@@ -86,93 +86,93 @@ Sufficiency Checker
 		"team": "2 backend, 1 frontend"
 	},
 	"unknowns": [
-		"нужен ли realtime",
-		"нужен ли multitenancy",
-		"есть ли offline mode"
+		"is real-time required",
+		"is multitenancy required",
+		"is offline mode required"
 	]
 }
 ```
 
 ---
 
-## 5. Контракт валидатора (`Sufficiency Checker`)
+## 5. Validator contract (`Sufficiency Checker`)
 
-На вход: `project_brief`.
+Input: `project_brief`.
 
-На выход: строгий JSON-отчёт.
+Output: strict JSON report.
 
 ```json
 {
 	"is_sufficient": false,
 	"missing_critical": [
-		"неизвестна ожидаемая нагрузка",
-		"неизвестен тип авторизации",
-		"непонятно нужна ли мультитенантность"
+		"expected traffic is unknown",
+		"authentication type is unknown",
+		"multitenancy requirement is unclear"
 	],
-	"missing_optional": ["не определён preferred cloud provider"],
+	"missing_optional": ["preferred cloud provider is not defined"],
 	"contradictions": [],
 	"next_questions": [
-		"Сколько активных пользователей ожидается в день?",
-		"Нужны ли разные организации/тенанты в одной системе?",
-		"Какой способ входа нужен: email/password, OAuth, SSO?"
+		"How many active users are expected per day?",
+		"Do you need separate organizations/tenants in one system?",
+		"Which login method is required: email/password, OAuth, or SSO?"
 	]
 }
 ```
 
-Правило оркестрации:
+Orchestration rule:
 
-- если `is_sufficient = false` → задаём 3–5 наиболее критичных вопросов;
-- если `is_sufficient = true` → переходим к архитектуре.
+- if `is_sufficient = false` → ask 3–5 most critical questions;
+- if `is_sufficient = true` → move to architecture design.
 
 ---
 
-## 6. Модули системы
+## 6. System modules
 
 ### 6.1 `collector`
-- Сбор контекста от пользователя.
-- Обновление `project_brief` без выдумывания фактов.
+- Collects project context from the user.
+- Updates `project_brief` without inventing facts.
 
 ### 6.2 `validator`
-- Проверка полноты, рисков и противоречий.
-- Возврат структуры `missing_*`, `contradictions`, `next_questions`.
+- Checks completeness, risks, and contradictions.
+- Returns `missing_*`, `contradictions`, and `next_questions`.
 
 ### 6.3 `question_planner`
-- Приоритизация вопросов.
-- Ограничение размера батча (обычно 3–5).
+- Prioritizes questions.
+- Limits batch size (usually 3–5).
 
 ### 6.4 `architect`
-- Генерация 1 основного варианта + 1–2 альтернативы.
-- Явное описание компромиссов и assumptions.
+- Produces 1 primary architecture option + 1–2 alternatives.
+- Explicitly documents trade-offs and assumptions.
 
 ### 6.5 `readme_writer`
-- Сбор итогового инженерного документа без «воды».
+- Builds the final engineering document without fluff.
 
 ### 6.6 `memory/store`
-- Хранение диалога, версий брифа, решений и артефактов.
+- Stores conversation history, brief versions, decisions, and artifacts.
 
 ### 6.7 `tech_intelligence`
-- Парсинг новостных пабликов, блогов вендоров, changelog-лент и релиз-заметок по технологиям.
-- Нормализация и дедупликация сигналов (новые технологии, крупные обновления, deprecated-статусы).
-- Запись фактов в общую БД знаний для последующего обоснования выбора стека.
+- Parses news communities, vendor blogs, changelogs, and release notes for technologies.
+- Normalizes and deduplicates signals (new technologies, major updates, deprecations).
+- Writes facts into a shared knowledge database for stack-selection justification.
 
 ### 6.8 `stack_reasoner`
-- Использует `project_brief` + базу технологических сигналов.
-- Для каждого выбранного инструмента формирует объяснение: **почему выбран**, **какие альтернативы**, **какие риски**.
-- Не просто перечисляет стек, а даёт аргументированное решение под контекст проекта.
+- Uses `project_brief` + the technology signal database.
+- For each selected tool, explains: **why selected**, **alternatives**, and **risks**.
+- Delivers context-aware, justified stack decisions instead of a plain list.
 
 ### 6.9 `existing_project_analyzer`
-- Принимает описание текущей системы: текущий стек, архитектура, ограничения, уже реализованные интеграции.
-- Анализирует impact новой фичи на существующие модули, API, БД, очереди и процессы деплоя.
-- Формирует план внедрения с акцентом на обратную совместимость и минимизацию регрессий.
+- Accepts current-system context: existing stack, architecture, constraints, and implemented integrations.
+- Performs impact analysis of a new feature across modules, APIs, databases, queues, and deployment processes.
+- Produces an implementation plan focused on backward compatibility and regression minimization.
 
 ### 6.10 `feature_readme_writer`
-- Генерирует отдельный `README` для новой фичи внутри существующего продукта.
-- Фиксирует: что уже есть, что меняется, что остаётся неизменным, как откатить изменения.
-- Добавляет секции по миграциям, rollout-плану, тестам совместимости и рискам.
+- Generates a dedicated `README` for a new feature inside an existing product.
+- Captures: current state, changes introduced, unchanged areas, and rollback approach.
+- Adds sections for migrations, rollout plan, compatibility tests, and risks.
 
 ---
 
-## 7. Рекомендуемая структура итогового README проекта клиента
+## 7. Recommended structure of the final client project README
 
 1. Overview
 2. Scope (MVP / Out of scope)
@@ -196,7 +196,7 @@ Sufficiency Checker
 
 ---
 
-## 8. Состояние пайплайна (пример)
+## 8. Pipeline state (example)
 
 ```json
 {
@@ -212,76 +212,76 @@ Sufficiency Checker
 }
 ```
 
-Эта структура фиксирует весь жизненный цикл идеи: от первого ввода до финального документа.
+This structure captures the full idea lifecycle: from first input to final document.
 
 ---
 
-## 9. MVP-план реализации
+## 9. MVP implementation plan
 
-### Шаг 1 — Discovery
-Свободный ввод пользователя → преобразование в `project_brief.json`.
+### Step 1 — Discovery
+Free-form user input → transformation into `project_brief.json`.
 
-### Шаг 2 — Validation
-`validator` проверяет достаточность и возвращает:
-- критичные пробелы;
-- опциональные пробелы;
-- противоречия;
-- следующий батч вопросов (3–5).
+### Step 2 — Validation
+`validator` checks sufficiency and returns:
+- critical gaps;
+- optional gaps;
+- contradictions;
+- next question batch (3–5).
 
-### Шаг 3 — Architecture
-После закрытия критичных пробелов `architect` формирует архитектурный драфт:
-- основной вариант;
-- 1–2 альтернативы;
-- явные компромиссы.
+### Step 3 — Architecture
+After critical gaps are resolved, `architect` generates an architecture draft:
+- primary option;
+- 1–2 alternatives;
+- explicit trade-offs.
 
-### Шаг 4 — Tech Intelligence Sync
-Система обновляет общую БД знаний:
-- парсит новые материалы по технологиям;
-- фиксирует изменения в старых технологиях (breaking changes, EOL, резкий рост/спад зрелости);
-- связывает технологические факты с критериями проекта.
+### Step 4 — Tech Intelligence Sync
+The system updates the shared knowledge database:
+- parses new materials about technologies;
+- tracks updates in existing technologies (breaking changes, EOL, sharp maturity shifts);
+- maps technology facts to project criteria.
 
-### Шаг 5 — README Generation
-`readme_writer` собирает итоговый `README.md` на основе `brief + architecture`.
+### Step 5 — README Generation
+`readme_writer` builds the final `README.md` from `brief + architecture`.
 
-Отдельно формируется блок «Почему выбран этот стек», где указываются:
-- критерии выбора;
-- источники сигналов из базы знаний;
-- сравнение с альтернативами.
+A dedicated section “Why this stack was selected” includes:
+- selection criteria;
+- signal sources from the knowledge database;
+- comparison with alternatives.
 
-### Отдельный сценарий — Feature Extension Mode
-Когда продукт уже существует (например, есть интеграция с WhatsApp), агент работает по другому сценарию:
+### Separate scenario — Feature Extension Mode
+When a product already exists (for example, an existing WhatsApp integration), the agent follows a different flow:
 
-1. Сбор контекста текущей системы (`existing_architecture_brief`):
-	- что уже реализовано;
-	- какой стек используется;
-	- какие SLA/ограничения действуют;
-	- какие участки критичны для обратной совместимости.
-2. Анализ impact новой фичи:
-	- какие компоненты затрагиваются;
-	- какие контракты API могут измениться;
-	- где нужен feature flag или canary rollout.
-3. Генерация `README` именно для новой фичи:
-	- цель фичи;
-	- архитектурные изменения;
-	- план миграции;
-	- тест-план «не сломать существующее»;
-	- rollout/rollback шаги.
+1. Collect current-system context (`existing_architecture_brief`):
+	- what is already implemented;
+	- which stack is in use;
+	- which SLA/constraints apply;
+	- which areas are most critical for backward compatibility.
+2. Analyze new-feature impact:
+	- which components are affected;
+	- which API contracts may change;
+	- where feature flags or canary rollout are required.
+3. Generate a dedicated feature `README`:
+	- feature goal;
+	- architecture changes;
+	- migration plan;
+	- “do not break existing behavior” test plan;
+	- rollout/rollback steps.
 
-В этом режиме главная цель — не discovery идеи с нуля, а безопасное развитие существующей архитектуры.
-
----
-
-
-## 10. Основные риски и анти-паттерны
-
-1. **Галлюцинации LLM** → лечится strict-structured brief.
-2. **Слишком много вопросов пользователю** → батчи по 3–5 критичных.
-3. **Переархитектуривание MVP** → обязательный architecture critic.
-4. **Красиво, но бесполезно** → генерация из структуры, не из raw-диалога.
+In this mode, the primary objective is not greenfield idea discovery, but safe evolution of an existing architecture.
 
 ---
 
-## 11. Псевдокод оркестрации
+
+## 10. Key risks and anti-patterns
+
+1. **LLM hallucinations** → mitigated via strict structured brief.
+2. **Too many questions to the user** → mitigated via critical batches of 3–5.
+3. **MVP overengineering** → mitigated via mandatory architecture critic.
+4. **Looks good but not useful** → generate from structure, not raw chat.
+
+---
+
+## 11. Orchestration pseudocode
 
 ```python
 state = {
@@ -309,58 +309,58 @@ while True:
 ---
 
 
-## 12. Что можно добавить в следующей версии
+## 12. What can be added in the next version
 
-- JSON Schema для `project_brief`.
-- Явные prompt-templates для `Analyst`, `Critic`, `Architect`, `Writer`.
-- Версионирование артефактов (`brief_v1`, `brief_v2`, ...).
-- `Architecture Critic` и `README Quality Checker` как отдельные контрольные этапы.
-- CLI/HTTP-режим оркестратора.
-- Планировщик регулярного обновления технологической базы (cron/event-driven).
-- Скорая модель релевантности источников (вес источника, свежесть, доверие).
-- Подключение репозитория для автоанализа существующего проекта (в перспективе: GitHub URL → извлечение стека, структуры и контрактов).
-- Автоматическая генерация `Feature Impact Report` перед выпуском `README` новой фичи.
-
----
-
-## 13. Идея: технологическая разведка для осознанного выбора стека
-
-Чтобы агент не просто перечислял модные инструменты, в систему добавляется контур технологической разведки:
-
-1. Сбор данных из новостных пабликов и профильных источников.
-2. Обнаружение новых технологий и обновлений существующих.
-3. Запись и обновление фактов в общей БД знаний.
-4. Использование этой базы при выборе стека под конкретный `project_brief`.
-
-Результат: в финальном `README.md` появляется не «список технологий», а обоснование выбора с учётом актуальности рынка, зрелости решений и рисков внедрения.
+- JSON Schema for `project_brief`.
+- Explicit prompt templates for `Analyst`, `Critic`, `Architect`, and `Writer`.
+- Artifact versioning (`brief_v1`, `brief_v2`, ...).
+- `Architecture Critic` and `README Quality Checker` as dedicated control stages.
+- CLI/HTTP orchestrator mode.
+- Scheduler for periodic technology-base updates (cron/event-driven).
+- Source relevance scoring model (source weight, freshness, trust).
+- Repository connection for automatic existing-project analysis (future: GitHub URL → extract stack, structure, and contracts).
+- Automatic `Feature Impact Report` generation before releasing a feature `README`.
 
 ---
 
-## 14. Отдельная фича: развитие уже готового проекта
+## 13. Idea: technology intelligence for informed stack selection
 
-### Зачем
-Для существующих продуктов (включая интеграционные сценарии вроде WhatsApp) нужен отдельный режим работы агента. Здесь приоритеты отличаются от greenfield-проектирования:
+To avoid simply listing trendy tools, the system introduces a technology intelligence loop:
 
-1. Не сломать текущую систему.
-2. Сохранить совместимость контрактов.
-3. Встроить новую фичу с минимальным риском.
+1. Collect data from news communities and domain-specific sources.
+2. Detect new technologies and updates to existing ones.
+3. Store and refresh facts in a shared knowledge database.
+4. Use that database when selecting stack for a specific `project_brief`.
 
-### Входные данные
-- текущая архитектура и стек;
-- описание уже существующих интеграций;
-- требование к новой фиче;
-- ограничения по релизу, SLA, security/compliance.
+Result: the final `README.md` contains not just a “technology list,” but a justified decision based on market relevance, solution maturity, and implementation risks.
 
-### Выходной артефакт
-Отдельный `README` для новой фичи, который включает:
-- текущий baseline архитектуры;
-- целевые изменения;
-- impact-анализ;
-- план внедрения и миграций;
-- тестирование регрессий;
-- rollback-стратегию.
+---
 
-### Будущее развитие
-Планируется режим, где агент сможет анализировать проект напрямую из репозитория (например, GitHub), автоматически извлекать стек и архитектурные зависимости, после чего готовить `README` под новую фичу на основе реального состояния кода.
+## 14. Separate feature: evolving an existing project
+
+### Why
+For existing products (including integration scenarios like WhatsApp), the agent needs a dedicated operating mode. Priorities differ from greenfield design:
+
+1. Do not break the current system.
+2. Preserve contract compatibility.
+3. Introduce new features with minimal risk.
+
+### Inputs
+- current architecture and stack;
+- description of existing integrations;
+- new feature requirement;
+- release constraints, SLA, security/compliance.
+
+### Output artifact
+A dedicated feature `README` that includes:
+- current architecture baseline;
+- target changes;
+- impact analysis;
+- implementation and migration plan;
+- regression testing;
+- rollback strategy.
+
+### Future development
+Planned mode: the agent analyzes a project directly from a repository (e.g., GitHub), automatically extracts stack and architectural dependencies, then prepares a feature `README` based on the real codebase state.
 
 ---
